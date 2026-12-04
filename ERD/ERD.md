@@ -5,6 +5,7 @@ Ziel: Zu einem mutierten humanen Gen X alle synthetisch letalen Partner finden, 
 ```mermaid
 erDiagram
     ORGANISM ||--o{ GENE : "hat"
+    GENE ||--o{ GENE_IDENTIFIER : "hat"
     GENE ||--o{ GENE_SYNONYM : "hat"
     GENE ||--o| ESSENTIALITY : "hat"
     ESSENTIALITY }o--o{ PUBLICATION : "belegt durch"
@@ -27,11 +28,13 @@ erDiagram
     GENE {
         int    gene_id PK "Surrogat-Schlüssel"
         int    taxid FK
-        int    entrez_id UK "nullable, stammspezifisch bei E. coli"
         string symbol "z.B. TP53, dnaK"
-        string systematic_name "z.B. Locus-Tag"
-        string uniprot_acc "SwissProt Accession, Brücke E. coli"
-        string oma_id "z.B. HUMAN03689"
+    }
+
+    GENE_IDENTIFIER {
+        int    gene_id PK, FK
+        string id_type PK "ENTREZ, UNIPROT, OMA, SYSTEMATIC"
+        string id_value PK "z.B. 7157, P04637, HUMAN03689"
     }
 
     GENE_SYNONYM {
@@ -90,7 +93,6 @@ erDiagram
     ORTHOLOGY {
         int    human_gene_id PK, FK
         int    ortholog_gene_id PK, FK
-        string rel_type "1:1, 1:n, m:1, m:n"
         int    oma_group "nullable"
     }
 ```
@@ -109,13 +111,13 @@ Alle anderen Typen (physische Interaktionen, positive genetic, rescue usw.) habe
 
 ## Designentscheidungen
 
-- **Ein Gen, mehrere IDs.** Entrez, SwissProt, Symbol und OMA-ID hängen am Gen. Das ist nötig, weil E. coli nur über SwissProt bzw. Symbol mit OMA verknüpft werden kann. Die Entrez-IDs von W3110 (`129xxxxx`) kommen in OMA nicht vor.
+- **Externe IDs in eigener Tabelle `GENE_IDENTIFIER`.** Entrez, SwissProt, OMA-ID und systematischer Name liegen als Zeilen (`id_type`, `id_value`) neben dem Gen, nur das Symbol bleibt in `GENE`. So braucht es keine nullable Spalten, ein Gen kann mehrere IDs desselben Typs haben (z. B. mehrere UniProt-Accessions), und neue ID-Typen kommen ohne Schemaänderung dazu. Das ist nötig, weil E. coli nur über SwissProt bzw. Symbol mit OMA verknüpft werden kann. Die Entrez-IDs von W3110 (`129xxxxx`) kommen in OMA nicht vor.
 - **Eine Tabelle `INTERACTION` für alle Interaktionsarten.** Humane SL-Paare (MI:2370), negative genetische Interaktionen von E. coli (MI:2373, SL-Ersatz) und physische Interaktionen der Ratte unterscheiden sich nur über `INTERACTION_TYPE`.
 - **Stärke als Spalte statt eigener Tabellen.** SGD, negative genetic und SL sind alle genetische Interaktionen mit gleicher Struktur. Mit `severity` lassen sie sich sortieren und filtern (`severity >= 2`), ohne dass `INTERACTION` aufgeteilt wird.
 - **Eine Zeile pro Interaktion und Publikation**, so wie in BioGRID. Wie stark ein Paar belegt ist, ergibt sich aus der Anzahl der Zeilen mit demselben Genpaar.
 - **Paare normalisiert speichern.** Beim Import gilt `gene_a_id < gene_b_id`, damit (A,B) und (B,A) nicht doppelt zählen. In der SL-Datei gibt es 36 solcher Duplikate.
 - **Mehrwertige Felder aufgelöst.** Synonyme und Phänotypen (in den Quellen `|`-getrennt) liegen in eigenen Tabellen. `Throughput` wird auf `High`, `Low` oder `Both` abgebildet.
-- **`ORTHOLOGY` ist gerichtet**, von Mensch zu Ratte oder E. coli, weil die OMA-Dateien immer HUMAN-zu-X-Paare liefern.
+- **`ORTHOLOGY` ist gerichtet**, von Mensch zu Ratte oder E. coli, weil die OMA-Dateien immer HUMAN-zu-X-Paare liefern. Den OMA-Beziehungstyp (1:1, 1:n, …) speichern wir nicht, für die Abfrage zählt nur, ob ein Ortholog existiert.
 - **`ESSENTIALITY` ist optional (1:0..1)**, weil Daten nur für humane Gene vorliegen.
 - **Platzhalter-Score.** `score = -20.0000002` (25.670-mal in W3110) wird beim Import als `NULL` behandelt.
 
@@ -123,16 +125,16 @@ Alle anderen Typen (physische Interaktionen, positive genetic, rescue usw.) habe
 
 | Quelldatei | Tabellen |
 |---|---|
-| `BIOGRID-SYSTEM-Synthetic_Lethality-5.0.263.tab3.txt` | GENE, GENE_SYNONYM, INTERACTION, PUBLICATION, PHENOTYPE, INTERACTION_PHENOTYPE |
-| `BIOGRID-ORGANISM-Escherichia_coli_K12_W3110-4.4.225.mitab.txt` | GENE, INTERACTION, PUBLICATION, DETECTION_METHOD |
-| `BIOGRID-ORGANISM-Rattus_norvegicus-4.4.225.mitab.txt` | GENE, INTERACTION, PUBLICATION, DETECTION_METHOD |
+| `BIOGRID-SYSTEM-Synthetic_Lethality-5.0.263.tab3.txt` | GENE, GENE_IDENTIFIER, GENE_SYNONYM, INTERACTION, PUBLICATION, PHENOTYPE, INTERACTION_PHENOTYPE |
+| `BIOGRID-ORGANISM-Escherichia_coli_K12_W3110-4.4.225.mitab.txt` | GENE, GENE_IDENTIFIER, INTERACTION, PUBLICATION, DETECTION_METHOD |
+| `BIOGRID-ORGANISM-Rattus_norvegicus-4.4.225.mitab.txt` | GENE, GENE_IDENTIFIER, INTERACTION, PUBLICATION, DETECTION_METHOD |
 | `G-HumanEssential.tsv` | ESSENTIALITY, ESSENTIALITY–PUBLICATION |
-| `OMA-Pairs_HUMAN-RATNO_*.csv` | GENE (oma_id, uniprot_acc), ORTHOLOGY |
-| `OMA-Pairs_HUMAN-ECOBW_*.csv` | GENE (oma_id, uniprot_acc), ORTHOLOGY |
+| `OMA-Pairs_HUMAN-RATNO_*.csv` | GENE_IDENTIFIER (OMA, UNIPROT), ORTHOLOGY |
+| `OMA-Pairs_HUMAN-ECOBW_*.csv` | GENE_IDENTIFIER (OMA, UNIPROT), ORTHOLOGY |
 
 ## Kernabfrage (Gen X)
 
-1. In `GENE` das humane Gen X über Symbol oder Entrez-ID suchen.
+1. Das humane Gen X über `GENE.symbol` oder über `GENE_IDENTIFIER` (z. B. `id_type = 'ENTREZ'`) suchen.
 2. In `INTERACTION` alle Einträge mit `severity IS NOT NULL`, an denen X beteiligt ist → Partner Y. Pro Y zählt die höchste gefundene Stufe (SL > negative genetic > SGD).
 3. Für jedes Y:
    - `ESSENTIALITY` prüfen. Ist Y essentiell, ist es ein schlechtes Target.
