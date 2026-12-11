@@ -8,7 +8,8 @@ erDiagram
     GENE ||--o{ GENE_IDENTIFIER : "hat"
     GENE ||--o{ GENE_SYNONYM : "hat"
     GENE ||--o| ESSENTIALITY : "hat"
-    ESSENTIALITY }o--o{ PUBLICATION : "belegt durch"
+    ESSENTIALITY ||--o{ ESSENTIALITY_PUBLICATION : "belegt durch"
+    PUBLICATION ||--o{ ESSENTIALITY_PUBLICATION : "belegt"
     GENE ||--o{ INTERACTION : "Interaktor A"
     GENE ||--o{ INTERACTION : "Interaktor B"
     INTERACTION_TYPE ||--o{ INTERACTION : "klassifiziert"
@@ -33,18 +34,23 @@ erDiagram
 
     GENE_IDENTIFIER {
         int    gene_id PK, FK
-        string id_type PK "ENTREZ, UNIPROT, OMA, SYSTEMATIC"
+        string id_type PK "ENTREZ, UNIPROT, UNIPROT_NAME, OMA, SYSTEMATIC"
         string id_value PK "z.B. 7157, P04637, HUMAN03689"
     }
 
     GENE_SYNONYM {
         int    gene_id PK, FK
-        string synonym PK
+        string synonym_name PK "SYNONYM ist in Oracle reserviert"
     }
 
     ESSENTIALITY {
         int     gene_id PK, FK "nur humane Gene"
-        boolean is_essential
+        int     is_essential "0 / 1 (Oracle hat kein BOOLEAN)"
+    }
+
+    ESSENTIALITY_PUBLICATION {
+        int gene_id PK, FK
+        int pubmed_id PK, FK
     }
 
     INTERACTION {
@@ -52,9 +58,9 @@ erDiagram
         int    gene_a_id FK
         int    gene_b_id FK
         int    type_id FK
-        int    method_id FK
+        int    method_id FK "nullable, fehlt in der SL-Datei"
         int    pubmed_id FK
-        string throughput "High, Low, Both"
+        string throughput "nullable: High, Low, Both (nur SL-Datei)"
         float  score "nullable"
         string qualifications "nullable, Freitext"
         string source_db "BIOGRID"
@@ -119,6 +125,8 @@ Alle anderen Typen (physische Interaktionen, positive genetic, rescue usw.) habe
 - **Mehrwertige Felder aufgelöst.** Synonyme und Phänotypen (in den Quellen `|`-getrennt) liegen in eigenen Tabellen. `Throughput` wird auf `High`, `Low` oder `Both` abgebildet.
 - **`ORTHOLOGY` ist gerichtet**, von Mensch zu Ratte oder E. coli, weil die OMA-Dateien immer HUMAN-zu-X-Paare liefern. Den OMA-Beziehungstyp (1:1, 1:n, …) speichern wir nicht, für die Abfrage zählt nur, ob ein Ortholog existiert.
 - **`ESSENTIALITY` ist optional (1:0..1)**, weil Daten nur für humane Gene vorliegen.
+- **Nur relevante Zeilen importiert.** Aus der SL-Datei nur Mensch–Mensch-Paare (Rest ist v. a. Hefe, die in OMA fehlt), aus den MITAB-Dateien nur Interaktionen innerhalb der Art.
+- **UniProt-Entry-Names getrennt.** OMA liefert teils Accessions (`P04637`), teils Entry-Names (`HSPA9_HUMAN`). Letztere werden als `UNIPROT_NAME` gespeichert und bei E. coli über das Symbol zugeordnet (`DNAK_ECOLI` → `dnaK`).
 - **Platzhalter-Score.** `score = -20.0000002` (25.670-mal in W3110) wird beim Import als `NULL` behandelt.
 
 ## Datei → Tabelle
@@ -128,9 +136,9 @@ Alle anderen Typen (physische Interaktionen, positive genetic, rescue usw.) habe
 | `BIOGRID-SYSTEM-Synthetic_Lethality-5.0.263.tab3.txt` | GENE, GENE_IDENTIFIER, GENE_SYNONYM, INTERACTION, PUBLICATION, PHENOTYPE, INTERACTION_PHENOTYPE |
 | `BIOGRID-ORGANISM-Escherichia_coli_K12_W3110-4.4.225.mitab.txt` | GENE, GENE_IDENTIFIER, INTERACTION, PUBLICATION, DETECTION_METHOD |
 | `BIOGRID-ORGANISM-Rattus_norvegicus-4.4.225.mitab.txt` | GENE, GENE_IDENTIFIER, INTERACTION, PUBLICATION, DETECTION_METHOD |
-| `G-HumanEssential.tsv` | ESSENTIALITY, ESSENTIALITY–PUBLICATION |
-| `OMA-Pairs_HUMAN-RATNO_*.csv` | GENE_IDENTIFIER (OMA, UNIPROT), ORTHOLOGY |
-| `OMA-Pairs_HUMAN-ECOBW_*.csv` | GENE_IDENTIFIER (OMA, UNIPROT), ORTHOLOGY |
+| `G-HumanEssential.tsv` | ESSENTIALITY, ESSENTIALITY_PUBLICATION, PUBLICATION |
+| `OMA-Pairs_HUMAN-RATNO_*.csv` | GENE_IDENTIFIER (OMA, UNIPROT, UNIPROT_NAME), ORTHOLOGY |
+| `OMA-Pairs_HUMAN-ECOBW_*.csv` | GENE_IDENTIFIER (OMA, UNIPROT, UNIPROT_NAME), ORTHOLOGY |
 
 ## Kernabfrage (Gen X)
 

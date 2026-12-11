@@ -1,0 +1,11 @@
+TYPE_ID,PSI_MI_ID,NAME,CATEGORY,SEVERITY
+1,MI:2369,synthetic growth defect,genetic,1
+2,MI:2373,negative genetic interaction,genetic,2
+3,MI:2370,synthetic lethality,genetic,3
+4,MI:0407,direct interaction,physical,
+5,MI:0914,association,physical,
+6,MI:2371,positive genetic interaction,genetic,
+7,MI:0915,physical association,physical,
+8,MI:0403,colocalization,physical,
+9,MI:2374,phenotypic suppression,genetic,
+10,MI:2368,phenotypic enhancement,genetic,

@@ -1,0 +1,13 @@
+METHOD_ID,PSI_MI_ID,NAME
+1,MI:0018,two hybrid
+2,MI:0114,x-ray crystallography
+3,MI:0055,fluorescent resonance energy transfer
+4,MI:0254,genetic interference
+5,MI:0004,affinity chromatography technology
+6,MI:0047,far western blotting
+7,MI:0096,pull down
+8,MI:0401,biochemical
+9,MI:0428,imaging technique
+10,MI:0686,unspecified method
+11,MI:0415,enzymatic study
+12,MI:0090,protein complementation assay
