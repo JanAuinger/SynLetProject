@@ -10,6 +10,7 @@ Alle Skripte sind für Oracle geschrieben und werden in DataGrip ausgeführt. De
 | `03_import_abschliessen.sql` | Fremdschlüssel aktivieren und prüfen, Zeilenanzahl |
 | `04_views.sql` | Hilfs-Views für die Abfragen |
 | `05_abfragen.sql` | Abfragen zum Projektziel |
+| `abfrage_1b.sql` | Abfrage 1b allein (Kurzfassung der Kernabfrage) |
 
 ## Views
 
