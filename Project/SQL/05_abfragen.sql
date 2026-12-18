@@ -18,8 +18,13 @@
 --     Ausschalten von Y auch gesunde Zellen tötet)
 --   * Ist die Beziehung über Orthologe in Ratte bzw. E. coli erhalten?
 --
--- Sortierung: nicht essentielle Partner zuerst, dann nach Erhaltung über
--- die Arten, Anzahl Publikationen und Low-Throughput-Bestätigung.
+-- Reihung nach Eignung als Target (Anzahl Interaktionen / Publikationen
+-- zählen nicht):
+--   1. nicht essentiell vor essentiell
+--   2. Stärke: SL > negative genetic > SGD
+--   3. in wie vielen anderen Arten erhalten (Ratte, E. coli)
+--   4. gezielt bestätigt (Low Throughput) vor reinem Screen (High Throughput)
+-- Gleich gute Partner bekommen denselben Rang.
 -- ---------------------------------------------------------------------
 WITH x AS (
     SELECT g.gene_id
@@ -68,12 +73,11 @@ bewertet AS (
          + CASE WHEN k.ratte_interaktionen > 0 THEN 1 ELSE 0 END  AS anzahl_arten_erhalten
     FROM kandidat k
 )
-SELECT ROW_NUMBER() OVER (ORDER BY NVL(b.is_essential, 0),
+SELECT DENSE_RANK() OVER (ORDER BY NVL(b.is_essential, 0),
+                                   b.max_severity DESC,
                                    b.anzahl_arten_erhalten DESC,
-                                   b.anzahl_publikationen DESC,
-                                   CASE WHEN b.throughput IN ('Low', 'Both') THEN 0 ELSE 1 END,
-                                   b.anzahl_interaktionen DESC,
-                                   gy.symbol)                   AS rang,
+                                   CASE WHEN b.throughput IN ('Low', 'Both') THEN 0 ELSE 1 END)
+                                                                AS rang,
        gx.symbol                                                AS gen_x,
        gy.symbol                                                AS partner_y,
        t.name                                                   AS staerkste_evidenz,
@@ -91,14 +95,60 @@ SELECT ROW_NUMBER() OVER (ORDER BY NVL(b.is_essential, 0),
             ELSE 'kein Ortholog' END                            AS erhalten_ecoli,
        CASE WHEN b.is_essential = 1 THEN 'ungeeignet (Y essentiell)'
             WHEN b.anzahl_arten_erhalten > 0
-              OR b.anzahl_publikationen > 1
               OR b.throughput IN ('Low', 'Both') THEN 'Top-Kandidat'
-            ELSE 'Kandidat (nur 1 Screen)' END                  AS bewertung
+            ELSE 'Kandidat (nur Screen)' END                    AS bewertung
 FROM bewertet b
 JOIN gene gx              ON gx.gene_id = b.gene_id
 JOIN gene gy              ON gy.gene_id = b.partner_id
 JOIN interaction_type t   ON t.severity = b.max_severity
-ORDER BY rang;
+ORDER BY rang, gy.symbol;
+
+
+-- ---------------------------------------------------------------------
+-- Abfrage 1b: Kurzfassung von Abfrage 1
+-- Nur Gen X, Partner Y und Rang. Essentielle Partner fallen weg,
+-- es werden nur die 10 besten Partner angezeigt (gleiche Reihung wie Abfrage 1:
+-- Stärke, Erhaltung über die Arten, gezielt bestätigt).
+-- ---------------------------------------------------------------------
+WITH x AS (
+    SELECT g.gene_id
+    FROM gene g
+    WHERE g.taxid = 9606
+      AND (UPPER(g.symbol) = UPPER(:gen)
+           OR g.gene_id IN (SELECT gi.gene_id
+                            FROM gene_identifier gi
+                            WHERE gi.id_type = 'ENTREZ'
+                              AND gi.id_value = :gen))
+),
+kandidat AS (
+    SELECT p.gene_id,
+           p.partner_id,
+           p.max_severity,
+           p.throughput,
+           CASE WHEN eco.anzahl_sl_evidenz > 0 THEN 1 ELSE 0 END
+         + CASE WHEN rat.anzahl_interaktionen > 0 THEN 1 ELSE 0 END  AS anzahl_arten_erhalten
+    FROM x
+    JOIN v_sl_partner p                  ON p.gene_id = x.gene_id
+    LEFT JOIN essentiality ess           ON ess.gene_id = p.partner_id
+    LEFT JOIN v_ortholog_interaction rat ON rat.human_gene_id = p.gene_id
+                                        AND rat.human_partner_id = p.partner_id
+                                        AND rat.taxid = 10116
+    LEFT JOIN v_ortholog_interaction eco ON eco.human_gene_id = p.gene_id
+                                        AND eco.human_partner_id = p.partner_id
+                                        AND eco.taxid = 316407
+    WHERE NVL(ess.is_essential, 0) = 0
+)
+SELECT DENSE_RANK() OVER (ORDER BY k.max_severity DESC,
+                                   k.anzahl_arten_erhalten DESC,
+                                   CASE WHEN k.throughput IN ('Low', 'Both') THEN 0 ELSE 1 END)
+                                        AS rang,
+       gx.symbol                        AS gen_x,
+       gy.symbol                        AS partner_y
+FROM kandidat k
+JOIN gene gx ON gx.gene_id = k.gene_id
+JOIN gene gy ON gy.gene_id = k.partner_id
+ORDER BY rang, gy.symbol
+FETCH FIRST 10 ROWS ONLY;
 
 
 -- ---------------------------------------------------------------------

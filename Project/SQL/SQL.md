@@ -21,7 +21,8 @@ Alle Skripte sind für Oracle geschrieben und werden in DataGrip ausgeführt. De
 
 `:gen` und `:partner` sind Parameter, DataGrip fragt beim Ausführen danach (Symbol wie `KRAS` oder Entrez-ID wie `3845`).
 
-1. **SL-Partner von Gen X mit Bewertung** (Kernabfrage): stärkste Evidenz, Publikationen, Throughput, Essentialität, Erhaltung in Ratte / E. coli. Sortiert nach Target-Eignung.
+1. **SL-Partner von Gen X mit Bewertung** (Kernabfrage): stärkste Evidenz, Publikationen, Throughput, Essentialität, Erhaltung in Ratte / E. coli. Reihung nach Target-Eignung: nicht essentiell → Stärke (SL > negative genetic > SGD) → Erhaltung über die Arten → gezielt bestätigt (Low Throughput). Anzahl Interaktionen und Publikationen zählen nicht, gleich gute Partner haben denselben Rang.
+   - **1b. Kurzfassung:** nur Gen X, Partner Y und Rang, die 10 besten nicht essentiellen Partner
 2. **Gen suchen** über Symbol, Synonym oder ID
 3. **Einzelnachweise** für ein Paar X–Y (Publikation, Bemerkungen, Phänotyp)
 4. **Ortholog-Interaktionen** für ein Paar X–Y
@@ -33,8 +34,8 @@ Alle Skripte sind für Oracle geschrieben und werden in DataGrip ausgeführt. De
 | Bewertung | Bedingung |
 |---|---|
 | ungeeignet (Y essentiell) | Y ist essentiell, Ausschalten würde auch gesunde Zellen töten |
-| Top-Kandidat | nicht essentiell und (in einer anderen Art erhalten, oder > 1 Publikation, oder Low-Throughput-Bestätigung) |
-| Kandidat (nur 1 Screen) | nicht essentiell, aber nur aus einem einzigen High-Throughput-Screen |
+| Top-Kandidat | nicht essentiell und (in einer anderen Art erhalten oder Low-Throughput-Bestätigung) |
+| Kandidat (nur Screen) | nicht essentiell, aber nur aus High-Throughput-Screens |
 
 ## Bekannte Grenzen der Daten
 
